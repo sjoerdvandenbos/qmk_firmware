@@ -68,6 +68,11 @@ bool  is_drag_scroll       = false;
 float scroll_accumulated_h = 0;
 float scroll_accumulated_v = 0;
 
+// Tap-hold state for DRAG_SCROLL_TH
+static bool     drag_scroll_th_pressed          = false;
+static uint16_t drag_scroll_th_timer            = 0;
+static bool     drag_scroll_state_before_hold   = false;
+
 #ifdef ENCODER_ENABLE
 uint16_t lastScroll        = 0; // Previous confirmed wheel event
 uint16_t lastMidClick      = 0; // Stops scrollwheel from being read if it was pressed
@@ -198,6 +203,21 @@ bool process_record_kb(uint16_t keycode, keyrecord_t* record) {
 #endif
     }
 
+    if (keycode == DRAG_SCROLL_TH) {
+        if (record->event.pressed) {
+            drag_scroll_th_pressed        = true;
+            drag_scroll_th_timer          = timer_read();
+            drag_scroll_state_before_hold = is_drag_scroll;
+        } else {
+            drag_scroll_th_pressed = false;
+            if (timer_elapsed(drag_scroll_th_timer) >= DRAG_SCROLL_TH_TIMEOUT) {
+                is_drag_scroll = drag_scroll_state_before_hold;
+            } else {
+                toggle_drag_scroll();
+            }
+        }
+    }
+
     return true;
 }
 
@@ -242,4 +262,14 @@ void eeconfig_init_kb(void) {
     keyboard_config.dpi_config = PLOOPY_DPI_DEFAULT;
     eeconfig_update_kb(keyboard_config.raw);
     eeconfig_init_user();
+}
+
+#ifndef DRAG_SCROLL_TH_TIMEOUT
+#    define DRAG_SCROLL_TH_TIMEOUT 300
+#endif
+
+void housekeeping_task_kb(void) {
+    if (drag_scroll_th_pressed && timer_elapsed(drag_scroll_th_timer) >= DRAG_SCROLL_TH_TIMEOUT) {
+        is_drag_scroll = true;
+    }
 }

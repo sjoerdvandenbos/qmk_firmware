@@ -57,6 +57,9 @@
 #ifndef ENCODER_BUTTON_COL
 #    define ENCODER_BUTTON_COL 0
 #endif
+#ifndef DRAG_SCROLL_TH_TIMEOUT
+#    define DRAG_SCROLL_TH_TIMEOUT 150
+#endif
 
 keyboard_config_t keyboard_config;
 uint16_t          dpi_array[] = PLOOPY_DPI_OPTIONS;
@@ -67,6 +70,10 @@ bool  is_scroll_clicked    = false;
 bool  is_drag_scroll       = false;
 float scroll_accumulated_h = 0;
 float scroll_accumulated_v = 0;
+
+// Tap-hold state for DRAG_SCROLL_TH
+static uint16_t drag_scroll_th_timer          = 0;
+static bool     drag_scroll_state_before_hold = false;
 
 #ifdef ENCODER_ENABLE
 uint16_t lastScroll        = 0; // Previous confirmed wheel event
@@ -196,6 +203,19 @@ bool process_record_kb(uint16_t keycode, keyrecord_t* record) {
             toggle_drag_scroll();
         }
 #endif
+    }
+
+    if (keycode == DRAG_SCROLL_TH) {
+        if (record->event.pressed) {
+            drag_scroll_th_timer          = timer_read();
+            drag_scroll_state_before_hold = is_drag_scroll;
+            is_drag_scroll                = true;
+        } else {
+            is_drag_scroll = drag_scroll_state_before_hold;
+            if (timer_elapsed(drag_scroll_th_timer) < DRAG_SCROLL_TH_TIMEOUT) {
+                toggle_drag_scroll();
+            }
+        }
     }
 
     return true;
